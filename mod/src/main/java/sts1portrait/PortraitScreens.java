@@ -459,6 +459,9 @@ public final class PortraitScreens {
             if (!applied) return;
             InputHelper.mX = previousX;
             InputHelper.mY = previousY;
+            if (PortraitSettings.isSettingsBack(__instance)) {
+                PortraitSettings.afterSettingsBack(__instance);
+            }
         }
     }
 

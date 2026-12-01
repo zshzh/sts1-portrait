@@ -38,7 +38,9 @@ import com.megacrit.cardcrawl.screens.options.Slider;
 import com.megacrit.cardcrawl.screens.options.ToggleButton;
 import com.megacrit.cardcrawl.ui.buttons.CancelButton;
 import com.megacrit.cardcrawl.vfx.AbstractGameEffect;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -75,6 +77,9 @@ public final class PortraitSettings {
     static final Color KEYCAP_BORDER = new Color(0.31f, 0.43f, 0.52f, 0.65f);
     static final Color BACK_BG = new Color(0.125f, 0.210f, 0.265f, 0.98f);
     static final Color BACK_HOVER = new Color(0.175f, 0.285f, 0.355f, 0.98f);
+    static final Color SL_BG = new Color(0.390f, 0.235f, 0.090f, 0.98f);
+    static final Color SL_HOVER = new Color(0.495f, 0.305f, 0.125f, 0.98f);
+    static final Color SL_BORDER = new Color(0.95f, 0.76f, 0.38f, 0.94f);
 
     private static final Color TOGGLE_ON_BG = new Color(0.235f, 0.430f, 0.390f, 1f);
     private static final Color TOGGLE_OFF_BG = new Color(0.098f, 0.137f, 0.176f, 1f);
@@ -339,28 +344,217 @@ public final class PortraitSettings {
         return raw;
     }
 
+    // ---- Quick Restart / Quick Restart Modified (快速 SL) Compatibility ----
+
+    private static boolean roomRestartScanned;
+    private static Field cancelRoomRestartField;
+    private static Class<?> roomRestartClass;
+    private static Field rrHbField;
+    private static Field rrHiddenField;
+    private static Field rrTextField;
+    private static Field rrCurrentXField;
+    private static boolean rrUpdatePatched;
+    private static int rawBackMouseX = -10000;
+    private static int rawBackMouseY = -10000;
+
+    private static Field findField(Class<?> cls, String name) {
+        for (Class<?> c = cls; c != null && c != Object.class; c = c.getSuperclass()) {
+            try {
+                Field f = c.getDeclaredField(name);
+                f.setAccessible(true);
+                return f;
+            } catch (NoSuchFieldException ignored) {
+            }
+        }
+        return null;
+    }
+
+    private static Object findRoomRestart(Object button) {
+        if (!(button instanceof CancelButton)) return null;
+        if (!roomRestartScanned) {
+            roomRestartScanned = true;
+            for (Field f : CancelButton.class.getDeclaredFields()) {
+                if (Modifier.isStatic(f.getModifiers())) continue;
+                Class<?> t = f.getType();
+                if (t.isPrimitive()) continue;
+                String name = t.getName();
+                if (name.startsWith("java.") || name.startsWith("com.megacrit.")
+                        || name.startsWith("com.badlogic.") || name.startsWith("sts1portrait.")) {
+                    continue;
+                }
+                Field hb = findField(t, "hb");
+                Field hidden = findField(t, "isHidden");
+                Field text = findField(t, "buttonText");
+                if (hb != null && Hitbox.class.isAssignableFrom(hb.getType()) && hidden != null && text != null) {
+                    f.setAccessible(true);
+                    cancelRoomRestartField = f;
+                    roomRestartClass = t;
+                    rrHbField = hb;
+                    rrHiddenField = hidden;
+                    rrTextField = text;
+                    rrCurrentXField = findField(t, "current_x");
+                    break;
+                }
+            }
+        }
+        if (cancelRoomRestartField == null) return null;
+        try {
+            return cancelRoomRestartField.get(button);
+        } catch (IllegalAccessException ignored) {
+            return null;
+        }
+    }
+
+    private static boolean isRoomRestartVisible(Object button, Object rr) {
+        if (rr == null || !(button instanceof CancelButton) || backHidden(button)) return false;
+        if (!CardCrawlGame.isInARun() || AbstractDungeon.screen != AbstractDungeon.CurrentScreen.SETTINGS) return false;
+        try {
+            if (rrHiddenField.getBoolean(rr)) return false;
+        } catch (IllegalAccessException ignored) {
+            return false;
+        }
+        return true;
+    }
+
+    private static Hitbox roomRestartHb(Object rr) {
+        if (rr == null || rrHbField == null) return null;
+        try {
+            return (Hitbox) rrHbField.get(rr);
+        } catch (IllegalAccessException ignored) {
+            return null;
+        }
+    }
+
+    private static String roomRestartLabel(Object rr) {
+        if (rr != null && rrTextField != null) {
+            try {
+                String text = (String) rrTextField.get(rr);
+                if (text != null && !text.trim().isEmpty() && !"NOT_SET".equals(text)) return text;
+            } catch (IllegalAccessException ignored) {
+            }
+        }
+        return PortraitDrawing.chinese() ? "快速 SL" : "Restart Room";
+    }
+
+    private static float dualButtonGap() { return panelWidth() * 0.032f; }
+    private static float dualButtonWidth() { return (panelWidth() - dualButtonGap()) * 0.5f; }
+    private static float slButtonCenterX() { return PortraitViewport.x(0.5f) - (dualButtonWidth() + dualButtonGap()) * 0.5f; }
+    private static float dualBackCenterX() { return PortraitViewport.x(0.5f) + (dualButtonWidth() + dualButtonGap()) * 0.5f; }
+
+    private static boolean hitSlButton(int x, int y) {
+        float w = dualButtonWidth();
+        float h = backButtonHeight();
+        return Math.abs(x - slButtonCenterX()) < w * 0.5f && Math.abs(y - backButtonCenterY()) < h * 0.5f;
+    }
+
+    static boolean handlesRoomRestart(Object rr) {
+        if (!PortraitScreens.enabled() || AbstractDungeon.overlayMenu == null) return false;
+        CancelButton cancel = AbstractDungeon.overlayMenu.cancelButton;
+        return cancel != null && isSettingsBack(cancel) && findRoomRestart(cancel) == rr;
+    }
+
+    @SpirePatch(cls = "quickRestart.ui.RoomRestartButton", method = "render",
+            paramtypez = {SpriteBatch.class}, optional = true)
+    public static class QuickRestartRenderCompat {
+        @SpirePrefixPatch
+        public static SpireReturn<Void> before(Object __instance, SpriteBatch sb) {
+            if (handlesRoomRestart(__instance)) return SpireReturn.Return();
+            return SpireReturn.Continue();
+        }
+    }
+
+    @SpirePatch(cls = "quickRestart.ui.RoomRestartButton", method = "update", paramtypez = {}, optional = true)
+    public static class QuickRestartUpdateCompat {
+        private static boolean applied;
+        private static int prevX, prevY;
+
+        @SpirePrefixPatch
+        public static void before(Object __instance) {
+            rrUpdatePatched = true;
+            applied = handlesRoomRestart(__instance);
+            if (!applied) return;
+            prevX = InputHelper.mX;
+            prevY = InputHelper.mY;
+            CancelButton cancel = AbstractDungeon.overlayMenu.cancelButton;
+            Hitbox hb = roomRestartHb(__instance);
+            if (hb == null || !isRoomRestartVisible(cancel, __instance)) {
+                InputHelper.mX = -10000;
+                InputHelper.mY = -10000;
+                return;
+            }
+            boolean inside = hitSlButton(rawBackMouseX, rawBackMouseY);
+            if (inside && InputHelper.justClickedLeft && InputHelper.justReleasedClickLeft) {
+                hb.clickStarted = true;
+            }
+            InputHelper.mX = inside ? Math.round(hb.cX) : -10000;
+            InputHelper.mY = inside ? Math.round(hb.cY) : -10000;
+        }
+
+        @SpirePostfixPatch
+        public static void after(Object __instance) {
+            if (!applied) return;
+            InputHelper.mX = prevX;
+            InputHelper.mY = prevY;
+            applied = false;
+        }
+    }
+
     static void drawSettingsBack(Object button, SpriteBatch batch) {
         if (backHidden(button)) return;
         Hitbox hb = backHitbox(button);
-        float w = backButtonWidth();
+        Object rr = findRoomRestart(button);
+        boolean showSl = isRoomRestartVisible(button, rr);
         float h = backButtonHeight();
-        float cx = PortraitViewport.x(0.5f);
         float cy = backButtonCenterY();
-        boolean hovered = hb != null && hb.hovered;
         float packed = batch.getPackedColor();
         try {
-            drawChamferedBox(batch, cx - w * 0.5f, cy - h * 0.5f, w, h,
-                    h * 0.24f, Math.max(2f, h * 0.032f),
-                    hovered ? BORDER_GOLD_BRIGHT : BORDER_GOLD,
-                    hovered ? BACK_HOVER : BACK_BG);
-            drawFittedText(batch, PortraitFonts.header(), backLabel(button), cx, cy,
-                    w * 0.84f, h * 0.36f, true, TEXT_CREAM);
+            if (showSl) {
+                // Keep any unpatched fork's tiny bottom-left ribbon off-screen cleanly.
+                if (rrCurrentXField != null) {
+                    try {
+                        rrCurrentXField.setFloat(rr, -20000f);
+                    } catch (IllegalAccessException ignored) {
+                    }
+                }
+                float w = dualButtonWidth();
+                float slCx = slButtonCenterX();
+                float backCx = dualBackCenterX();
+                Hitbox slHb = roomRestartHb(rr);
+                boolean slHover = hitSlButton(InputHelper.mX, InputHelper.mY) || (slHb != null && slHb.hovered);
+                drawChamferedBox(batch, slCx - w * 0.5f, cy - h * 0.5f, w, h,
+                        h * 0.24f, Math.max(2f, h * 0.032f),
+                        slHover ? BORDER_GOLD_BRIGHT : SL_BORDER,
+                        slHover ? SL_HOVER : SL_BG);
+                drawFittedText(batch, PortraitFonts.header(), roomRestartLabel(rr), slCx, cy,
+                        w * 0.84f, h * 0.36f, true, TEXT_GOLD);
+
+                boolean backHover = (hb != null && hb.hovered)
+                        || (Math.abs(InputHelper.mX - backCx) < w * 0.5f && Math.abs(InputHelper.mY - cy) < h * 0.5f);
+                drawChamferedBox(batch, backCx - w * 0.5f, cy - h * 0.5f, w, h,
+                        h * 0.24f, Math.max(2f, h * 0.032f),
+                        backHover ? BORDER_GOLD_BRIGHT : BORDER_GOLD,
+                        backHover ? BACK_HOVER : BACK_BG);
+                drawFittedText(batch, PortraitFonts.header(), backLabel(button), backCx, cy,
+                        w * 0.84f, h * 0.36f, true, TEXT_CREAM);
+            } else {
+                float w = backButtonWidth();
+                float cx = PortraitViewport.x(0.5f);
+                boolean hovered = hb != null && hb.hovered;
+                drawChamferedBox(batch, cx - w * 0.5f, cy - h * 0.5f, w, h,
+                        h * 0.24f, Math.max(2f, h * 0.032f),
+                        hovered ? BORDER_GOLD_BRIGHT : BORDER_GOLD,
+                        hovered ? BACK_HOVER : BACK_BG);
+                drawFittedText(batch, PortraitFonts.header(), backLabel(button), cx, cy,
+                        w * 0.84f, h * 0.36f, true, TEXT_CREAM);
+            }
         } finally {
             batch.setColor(packed);
         }
     }
 
     static void mapSettingsBack(Object button, int x, int y) {
+        rawBackMouseX = x;
+        rawBackMouseY = y;
         Hitbox hb = backHitbox(button);
         if (hb == null) return;
         if (backHidden(button)) {
@@ -368,16 +562,51 @@ public final class PortraitSettings {
             InputHelper.mY = -10000;
             return;
         }
-        float w = backButtonWidth();
+        Object rr = findRoomRestart(button);
+        boolean showSl = isRoomRestartVisible(button, rr);
+        float w = showSl ? dualButtonWidth() : backButtonWidth();
         float h = backButtonHeight();
-        float cx = PortraitViewport.x(0.5f);
+        float cx = showSl ? dualBackCenterX() : PortraitViewport.x(0.5f);
         float cy = backButtonCenterY();
-        boolean inside = Math.abs(x - cx) < w * 0.5f && Math.abs(y - cy) < h * 0.5f;
-        if (inside && InputHelper.justClickedLeft && InputHelper.justReleasedClickLeft) {
+        boolean insideBack = Math.abs(x - cx) < w * 0.5f && Math.abs(y - cy) < h * 0.5f;
+        if (insideBack && InputHelper.justClickedLeft && InputHelper.justReleasedClickLeft) {
             hb.clickStarted = true;
         }
-        InputHelper.mX = inside ? Math.round(hb.cX) : -10000;
-        InputHelper.mY = inside ? Math.round(hb.cY) : -10000;
+        if (showSl && !rrUpdatePatched) {
+            Hitbox slHb = roomRestartHb(rr);
+            boolean insideSl = hitSlButton(x, y);
+            if (slHb != null) {
+                slHb.resize(w, h);
+                if (insideSl) {
+                    if (InputHelper.justClickedLeft && InputHelper.justReleasedClickLeft) {
+                        slHb.clickStarted = true;
+                    }
+                    // Safe virtual coordinate so CancelButton.hb isn't hit while a pre-after postfix hits slHb.
+                    slHb.move(9000f, 9000f);
+                    InputHelper.mX = 9000;
+                    InputHelper.mY = 9000;
+                    return;
+                } else {
+                    slHb.move(-20000f, -20000f);
+                }
+            }
+        }
+        InputHelper.mX = insideBack ? Math.round(hb.cX) : -10000;
+        InputHelper.mY = insideBack ? Math.round(hb.cY) : -10000;
+    }
+
+    static void afterSettingsBack(Object button) {
+        if (rrUpdatePatched) return;
+        Object rr = findRoomRestart(button);
+        if (!isRoomRestartVisible(button, rr)) return;
+        Hitbox slHb = roomRestartHb(rr);
+        if (slHb == null) return;
+        if (hitSlButton(rawBackMouseX, rawBackMouseY)) {
+            slHb.resize(dualButtonWidth(), backButtonHeight());
+            slHb.move(slButtonCenterX(), backButtonCenterY());
+        } else {
+            slHb.move(-20000f, -20000f);
+        }
     }
 
     // ---- Shared Chamfered Drawing Primitives ----
