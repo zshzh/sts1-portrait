@@ -109,12 +109,11 @@ public final class PortraitBattle {
             if (!selecting && card == player.hoveredCard && (player.isDraggingCard || player.inSingleTargetMode)) {
                 continue;
             }
-            int logicalRow = index / columns;
-            int rowCount = Math.min(columns, size - logicalRow * columns);
-            // Keep the first row of cards anchored on the bottom row; overflow cards (>5) fill the upper row.
-            int visualRow = 1 - logicalRow;
+            int row = index / columns;
+            int rowCount = Math.min(columns, size - row * columns);
+            // Fill the upper row (row 0) first; once full, overflow cards fill the lower row (row 1).
             card.target_x = Settings.WIDTH * .5f + (index % columns - (rowCount - 1) * 0.5f) * pitch;
-            card.target_y = handY(visualRow, cardHeight);
+            card.target_y = handY(row, cardHeight);
             card.targetAngle = 0.0f;
             card.targetDrawScale = handScale;
         }
@@ -147,9 +146,7 @@ public final class PortraitBattle {
             return originalScale;
         }
         float cardHeight = AbstractCard.IMG_HEIGHT * fixedHandScale();
-        float top = player.hand.size() <= CARDS_PER_ROW
-                ? handY(1, cardHeight) + cardHeight * 0.5f
-                : battleHandTop(cardHeight);
+        float top = battleHandTop(cardHeight);
         return Math.max(originalScale, (top + Settings.WIDTH * 0.02f) / originalMinimum);
     }
 
