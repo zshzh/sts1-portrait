@@ -4,7 +4,7 @@
 
 | 组件 | 版本 | 获取 |
 | --- | --- | --- |
-| STS1 Portrait | `0.9.0-preview.72` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.72/STS1Portrait-0.9.0-preview.72.jar) · [源码](./mod) |
+| STS1 Portrait | `0.9.0-preview.73` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.73/STS1Portrait-0.9.0-preview.73.jar) · [源码](./mod) |
 | Slay the Amethyst Plus | `1.6.7-plus.5` | [源码补丁与构建步骤](./launcher/README.md) |
 
 ## Android · Amethyst Plus
@@ -23,6 +23,8 @@
 DroidDeck 需要先由其虚拟显示器提供纵向分辨率，再加载本 MOD。DroidDeck 真机兼容性待验证。
 
 ## 当前版本
+
+- 适配可选模组 Auto Spire 的竖屏战斗控制栏，支持独立调整速度和启停自动战斗。
 
 - 适配 Quick Restart 和 Quick Restart Modified，修复竖屏设置页快速 SL 的按钮布局与轻触响应。
 

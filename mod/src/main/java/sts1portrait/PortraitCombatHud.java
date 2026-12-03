@@ -244,9 +244,21 @@ public final class PortraitCombatHud {
         return itemsY() - PortraitViewport.referenceWidth() * .061f;
     }
 
-    static float panelBottom() {
+    private static float basePanelBottom() {
         float depth = showRunInfo() ? .092f : .043f;
         return itemsY() - PortraitViewport.referenceWidth() * depth;
+    }
+
+    static float panelBottom() {
+        float bottom = basePanelBottom();
+        if (PortraitAutoSpire.barActive()) {
+            bottom -= PortraitAutoSpire.barHeight();
+        }
+        return bottom;
+    }
+
+    static void updateAutoSpire() {
+        PortraitAutoSpire.update(basePanelBottom(), panelBottom());
     }
 
     private static boolean showClock() {
@@ -558,6 +570,11 @@ public final class PortraitCombatHud {
         if (Settings.hasSapphireKey) drawIcon(batch, ImageMaster.SAPPHIRE_KEY, keyCenter, itemsY(), keySize);
         drawRelics(batch);
         if (showRunInfo()) drawRunInfo(batch);
+        if (PortraitAutoSpire.barActive()) {
+            PortraitAutoSpire.render(batch, basePanelBottom(), bottom);
+            batch.setColor(0.72f, 0.57f, 0.34f, 0.88f);
+            batch.draw(ImageMaster.WHITE_SQUARE_IMG, 0, bottom, Settings.WIDTH, 2f);
+        }
         batch.setColor(old);
         panel.potionUi.render(batch);
     }

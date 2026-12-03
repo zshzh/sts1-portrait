@@ -95,6 +95,7 @@ public final class PortraitUi {
     public static void updateTopPanel(TopPanel panel) {
         PortraitCombatHud.prepareInput(panel);
         if (PortraitCombatHud.topBarActive()) {
+            PortraitCombatHud.updateAutoSpire();
             PortraitCombatHud.updateRelics();
             panel.update();
             return;
