@@ -108,7 +108,7 @@ public final class HandCardInspection {
                 public void edit(MethodCall call) throws CannotCompileException {
                     if (InputHelper.class.getName().equals(call.getClassName())
                             && "updateFirst".equals(call.getMethodName())) {
-                        call.replace("{ $proceed($$); sts1portrait.HandCardInspection.afterInputSample(); }");
+                        call.replace("{ $proceed($$); sts1portrait.PortraitInput.afterSample(); sts1portrait.HandCardInspection.afterInputSample(); }");
                     } else if (AbstractDungeon.class.getName().equals(call.getClassName())
                             && "update".equals(call.getMethodName())) {
                         call.replace("{ if (!sts1portrait.HandCardInspection.blocksDungeonUpdate()) $proceed($$); }");

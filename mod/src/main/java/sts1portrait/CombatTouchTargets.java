@@ -35,6 +35,16 @@ public final class CombatTouchTargets {
         targets.put(hitbox, target);
     }
 
+    static float screenX(Hitbox hitbox) {
+        Target target = targets.get(hitbox);
+        return target == null ? PortraitScreens.controllerX(hitbox.cX) : target.x;
+    }
+
+    static float screenY(Hitbox hitbox) {
+        Target target = targets.get(hitbox);
+        return target == null ? PortraitScreens.controllerY(hitbox.cY) : target.y;
+    }
+
     public static float pointerX(Hitbox hitbox, int x) {
         Target target = targets.get(hitbox);
         return target == null ? x : hitbox.x + hitbox.width * (0.5f + (x - target.x) / target.width);

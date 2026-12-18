@@ -824,10 +824,63 @@ public final class PortraitSettings {
         }
     }
 
+    // The portrait settings replace the native layout and update method. Navigate the
+    // visible controls using their actual centers, then pass activation to the existing handlers.
+    private static final class ControllerFocus {
+        private float x, y;
+        private boolean positioned;
+
+        void update(List<float[]> points) { update(points, false); }
+
+        void update(List<float[]> points, boolean sliderFocused) {
+            if (!Settings.isControllerMode || points.isEmpty()) {
+                positioned = false;
+                return;
+            }
+            float[] nearest = points.get(0);
+            float best = Float.POSITIVE_INFINITY;
+            for (float[] point : points) {
+                float distance = (point[0] - x) * (point[0] - x) + (point[1] - y) * (point[1] - y);
+                if (distance < best) { best = distance; nearest = point; }
+            }
+            if (!positioned) nearest = points.get(0);
+            int dx = (CInputActionSet.right.isJustPressed() || CInputActionSet.altRight.isJustPressed() ? 1 : 0)
+                    - (CInputActionSet.left.isJustPressed() || CInputActionSet.altLeft.isJustPressed() ? 1 : 0);
+            int dy = (CInputActionSet.up.isJustPressed() || CInputActionSet.altUp.isJustPressed() ? 1 : 0)
+                    - (CInputActionSet.down.isJustPressed() || CInputActionSet.altDown.isJustPressed() ? 1 : 0);
+            if (sliderFocused) dx = 0;
+            if (positioned && (dx != 0 || dy != 0)) {
+                float[] origin = nearest;
+                best = Float.POSITIVE_INFINITY;
+                for (float[] point : points) {
+                    float vx = point[0] - origin[0], vy = point[1] - origin[1];
+                    float forward = vx * dx + vy * dy;
+                    if (forward <= 1f) continue;
+                    float side = Math.abs(vx * dy - vy * dx);
+                    float score = forward + 3f * side;
+                    if (score < best) { best = score; nearest = point; }
+                }
+            }
+            positioned = true;
+            x = nearest[0];
+            y = nearest[1];
+            PortraitInput.moveCursor(x, y);
+            InputHelper.mX = Math.round(x);
+            InputHelper.mY = Math.round(y);
+            if (CInputActionSet.select.isJustPressed()) {
+                CInputActionSet.select.unpress();
+                InputHelper.justClickedLeft = true;
+                InputHelper.justReleasedClickLeft = true;
+            }
+        }
+    }
+
     // ---- Game Settings Screen (OptionsPanel) ----
 
     public static final class Screen {
         private final OptionsPanel panel;
+        private final ControllerFocus controllerFocus = new ControllerFocus();
+        private final ControllerFocus dropdownFocus = new ControllerFocus();
         private final List<List<Control>> sections = new ArrayList<>();
         private final Control[] tabs = new Control[4];
         private final Control input, abandon, exit;
@@ -1071,6 +1124,38 @@ public final class PortraitSettings {
                 return;
             }
             openDropdownControl = null;
+            if (Settings.isControllerMode) {
+                List<float[]> points = new ArrayList<>();
+                points.add(new float[] { input.x, input.y });
+                for (Control tab : tabs) points.add(new float[] { tab.x, tab.y });
+                for (Control control : sections.get(current)) {
+                    if (shown(control) && !(control.widget instanceof String)) {
+                        points.add(new float[] { control.x, control.y });
+                    }
+                }
+                if (CardCrawlGame.isInARun()) points.add(new float[] { abandon.x, abandon.y });
+                points.add(new float[] { exit.x, exit.y });
+                Control focusedSlider = null;
+                if (controllerFocus.positioned) {
+                    for (Control control : sections.get(current)) {
+                        if (control.widget instanceof Slider
+                                && Math.abs(controllerFocus.x - control.x) < 1f
+                                && Math.abs(controllerFocus.y - control.y) < 1f) focusedSlider = control;
+                    }
+                }
+                if (focusedSlider != null) {
+                    int direction = (CInputActionSet.right.isJustPressed() || CInputActionSet.altRight.isJustPressed() ? 1 : 0)
+                            - (CInputActionSet.left.isJustPressed() || CInputActionSet.altLeft.isJustPressed() ? 1 : 0);
+                    if (direction != 0) {
+                        float volume = ReflectionHacks.<Float>getPrivate(focusedSlider.widget, Slider.class, "volume");
+                        changeSlider(focusedSlider, MathUtils.clamp(volume + direction * .05f, 0f, 1f));
+                    }
+                }
+                controllerFocus.update(points, focusedSlider != null);
+            } else {
+                controllerFocus.positioned = false;
+            }
+            dropdownFocus.positioned = false;
 
             // Active slider drag takes priority so sliding finger outside the row stays smooth.
             if (grabbedSlider != null) {
@@ -1108,8 +1193,10 @@ public final class PortraitSettings {
                 if (!shown(c)) continue;
                 if (c.widget instanceof Slider) {
                     if (selected == c && InputHelper.justClickedLeft) {
-                        grabbedSlider = c;
-                        c.updateSliderDrag(true);
+                        if (!Settings.isControllerMode) {
+                            grabbedSlider = c;
+                            c.updateSliderDrag(true);
+                        }
                     }
                 } else if (c.widget instanceof DropdownMenu) {
                     DropdownMenu dm = (DropdownMenu) c.widget;
@@ -1128,6 +1215,17 @@ public final class PortraitSettings {
                 }
             }
             if (selected != null) selected.tip();
+        }
+
+        private void changeSlider(Control slider, float volume) {
+            int oldX = InputHelper.mX;
+            try {
+                InputHelper.mX = Math.round(slider.sliderTrackLeft()
+                        + volume * (slider.sliderTrackRight() - slider.sliderTrackLeft()));
+                slider.updateSliderDrag(true);
+            } finally {
+                InputHelper.mX = oldX;
+            }
         }
 
         private float dropdownItemH() { return Math.min(row * 0.92f, PortraitViewport.contentHeight() * 0.056f); }
@@ -1225,6 +1323,27 @@ public final class PortraitSettings {
             float listBottom = listTop - listH;
             dropdownMaxScroll = Math.max(0f, dm.rows.size() * itemH - listH);
 
+            if (Settings.isControllerMode) {
+                if (CInputActionSet.cancel.isJustPressed()) {
+                    CInputActionSet.cancel.unpress();
+                    dm.isOpen = false;
+                    return;
+                }
+                if (dropdownFocus.positioned) {
+                    if (CInputActionSet.down.isJustPressed() && dropdownFocus.y <= listBottom + itemH)
+                        dropdownScroll += itemH;
+                    if (CInputActionSet.up.isJustPressed() && dropdownFocus.y >= listTop - itemH)
+                        dropdownScroll -= itemH;
+                }
+                dropdownScroll = MathUtils.clamp(dropdownScroll, 0f, dropdownMaxScroll);
+                int first = Math.max(0, (int)(dropdownScroll / itemH));
+                List<float[]> points = new ArrayList<>();
+                for (int i = first; i < dm.rows.size(); i++) {
+                    float y = listTop - (i + .5f) * itemH + dropdownScroll;
+                    if (y >= listBottom && y <= listTop) points.add(new float[] { centerX, y });
+                }
+                dropdownFocus.update(points);
+            }
             if (InputHelper.pressedEscape) {
                 InputHelper.pressedEscape = false;
                 dm.isOpen = false;
@@ -1413,16 +1532,7 @@ public final class PortraitSettings {
         void updateControl(OptionsPanel panel, boolean allowed) {
             if (button == null) return;
             if (widget instanceof ToggleButton) {
-                int rawX = InputHelper.mX;
-                int rawY = InputHelper.mY;
-                try {
-                    InputHelper.mX = allowed ? Math.round(button.cX) : -10000;
-                    InputHelper.mY = allowed ? Math.round(button.cY) : -10000;
-                    ((ToggleButton) widget).update();
-                } finally {
-                    InputHelper.mX = rawX;
-                    InputHelper.mY = rawY;
-                }
+                triggerHitboxUpdate(button, allowed, () -> ((ToggleButton) widget).update());
             } else {
                 triggerHitboxUpdate(button, allowed, () -> {
                     if (widget instanceof AbandonRunButton) ((AbandonRunButton) widget).update();
@@ -1452,6 +1562,7 @@ public final class PortraitSettings {
 
     public static final class InputScreen {
         private final InputSettingsScreen nativeScreen;
+        private final ControllerFocus controllerFocus = new ControllerFocus();
         private float width, innerW, pad, centerX, centerY, top, height;
         private float primaryCy, primaryH, primaryTabW, primaryTabH, gameTabCx;
         private float tableLeft, tableBottom, tableW, tableH, headerH, listTop, listBottom, listH, itemH;
@@ -1485,7 +1596,7 @@ public final class PortraitSettings {
         }
 
         private boolean showControllerColumn() {
-            return Settings.isControllerMode;
+            return Settings.CONTROLLER_ENABLED || Settings.isControllerMode;
         }
 
         private void layout() {
@@ -1750,6 +1861,33 @@ public final class PortraitSettings {
                 }
                 nativeScreen.hide();
                 return;
+            }
+
+            if (Settings.isControllerMode) {
+                ArrayList<RemapInputElement> remaps = elements();
+                boolean remapping = false;
+                if (remaps != null) for (RemapInputElement el : remaps) remapping |= el.hasInputFocus;
+                if (!remapping) {
+                    if (controllerFocus.positioned) {
+                        if (CInputActionSet.down.isJustPressed() && controllerFocus.y > listBottom
+                                && controllerFocus.y < listBottom + itemH) scrollOffset += itemH;
+                        if (CInputActionSet.up.isJustPressed() && controllerFocus.y < listTop
+                                && controllerFocus.y > listTop - itemH) scrollOffset -= itemH;
+                    }
+                    scrollOffset = MathUtils.clamp(scrollOffset, 0f, maxScroll);
+                    List<float[]> points = new ArrayList<>();
+                    points.add(new float[] { gameTabCx, primaryCy });
+                    if (remaps != null) for (int i = 1; i < remaps.size(); i++) {
+                        float y = listTop - (i - .5f) * itemH + scrollOffset;
+                        if (y >= listBottom && y <= listTop) points.add(new float[] { centerX, y });
+                    }
+                    points.add(new float[] { ctrlCx, ctrlCy });
+                    if (!Settings.isConsoleBuild) points.add(new float[] { touchCx, touchCy });
+                    points.add(new float[] { resetCx, resetCy });
+                    controllerFocus.update(points);
+                }
+            } else {
+                controllerFocus.positioned = false;
             }
 
             // Switch back to Game Settings tab

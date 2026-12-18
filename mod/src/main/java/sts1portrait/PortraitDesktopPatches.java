@@ -72,15 +72,13 @@ public final class PortraitDesktopPatches {
         @SpireInstrumentPatch
         public static ExprEditor instrument() {
             return new ExprEditor() {
-                private boolean initialTouchCheck;
-
                 @Override
                 public void edit(FieldAccess field) throws CannotCompileException {
-                    if (initialTouchCheck || !field.isReader() || !"isTouchScreen".equals(field.getFieldName())
+                    if (!field.isReader() || !"isTouchScreen".equals(field.getFieldName())
                             || !"com.megacrit.cardcrawl.core.Settings".equals(field.getClassName())) return;
-                    initialTouchCheck = true;
-                    // The vanilla inspection moves both the card and the cursor; live layout handles long presses.
-                    field.replace("{ $_ = $proceed() && !" + VIEWPORT + ".enabled(); }");
+
+                    // Portrait uses direct drag/release and its own long-press inspection.
+                    field.replace("{ $_ = $proceed() && !sts1portrait.PortraitViewport.active(); }");
                 }
 
                 @Override

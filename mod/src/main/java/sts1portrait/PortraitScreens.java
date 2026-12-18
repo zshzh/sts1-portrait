@@ -51,6 +51,15 @@ public final class PortraitScreens {
     private static boolean drawingCardReward;
     private static int rewardRevision = -1;
     private static boolean inputApplied;
+    private static float inputScale, inputOffsetX, inputOffsetY;
+
+    static float controllerX(float x) {
+        return inputDepth > 0 && inputApplied ? x * inputScale + inputOffsetX : x;
+    }
+
+    static float controllerY(float y) {
+        return inputDepth > 0 && inputApplied ? y * inputScale + inputOffsetY : y;
+    }
 
     private PortraitScreens() {}
 
@@ -62,7 +71,7 @@ public final class PortraitScreens {
     static int baseMouseY() { return inputDepth > 0 && inputApplied ? mouseY : InputHelper.mY; }
 
     public static boolean enabled() {
-        return PortraitViewport.active() && !Settings.isControllerMode;
+        return PortraitViewport.active();
     }
 
     public static boolean isDrawingCardReward() {
@@ -404,8 +413,11 @@ public final class PortraitScreens {
             float scale = scale(__instance);
             mouseX = InputHelper.mX;
             mouseY = InputHelper.mY;
-            InputHelper.mX = Math.round((mouseX - offsetX(__instance, scale)) / scale);
-            InputHelper.mY = Math.round((mouseY - offsetY(__instance, scale)) / scale);
+            inputScale = scale;
+            inputOffsetX = offsetX(__instance, scale);
+            inputOffsetY = offsetY(__instance, scale);
+            InputHelper.mX = Math.round((mouseX - inputOffsetX) / scale);
+            InputHelper.mY = Math.round((mouseY - inputOffsetY) / scale);
         }
 
         @SpirePostfixPatch

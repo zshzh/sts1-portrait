@@ -163,6 +163,30 @@ public final class PortraitPopupMenus {
     }
 
 
+    public static void controllerMenuCursor(int x, int y) {
+        if (POTION_POINTER.active) {
+            PortraitInput.moveCursor(POTIONS.mapX(x), POTIONS.mapY(Settings.HEIGHT - y));
+        } else {
+            PortraitInput.moveCursor(x, Settings.HEIGHT - y);
+        }
+    }
+
+    @SpirePatch(clz = PotionPopUp.class, method = "updateControllerInput", paramtypez = {})
+    public static class ControllerMenu {
+        @SpireInstrumentPatch
+        public static ExprEditor instrument() {
+            return new ExprEditor() {
+                @Override
+                public void edit(MethodCall call) throws CannotCompileException {
+                    if ("com.badlogic.gdx.Input".equals(call.getClassName()) && "setCursorPosition".equals(call.getMethodName())) {
+                        call.replace("{ if (sts1portrait.PortraitViewport.active())"
+                                + " sts1portrait.PortraitPopupMenus.controllerMenuCursor($1, $2); else $proceed($$); }");
+                    }
+                }
+            };
+        }
+    }
+
     @SpirePatch(clz = PotionPopUp.class, method = "update", paramtypez = {})
     public static class PotionInput {
         @SpirePrefixPatch

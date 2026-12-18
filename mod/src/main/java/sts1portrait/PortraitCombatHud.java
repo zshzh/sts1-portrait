@@ -131,7 +131,7 @@ public final class PortraitCombatHud {
     }
 
     static boolean topBarActive() {
-        return !Settings.isControllerMode && PortraitViewport.active()
+        return PortraitViewport.active()
                 && AbstractDungeon.player != null && AbstractDungeon.currMapNode != null;
     }
 
@@ -306,6 +306,15 @@ public final class PortraitCombatHud {
                 CombatTouchTargets.place(potion.hb, x, Sts2Preview.potionY(itemsY()), width, potion.hb.height * scale);
             }
         }
+        if (Settings.isControllerMode && !Settings.hideRelics) {
+            ArrayList<AbstractRelic> relics = AbstractDungeon.player.relics;
+            int perPage = relicsPerPage();
+            int first = Math.min(relicPage, Math.max(0, (relics.size() - 1) / perPage)) * perPage;
+            float size = PortraitViewport.referenceWidth() * .092f;
+            for (int i = first; i < Math.min(first + perPage, relics.size()); i++) {
+                CombatTouchTargets.place(relics.get(i).hb, relicX(i - first), itemsY(), size, size);
+            }
+        }
         if (!active() || AbstractDungeon.overlayMenu == null) return;
         if (Sts2Preview.compact()) {
             float playerLeft = Sts2Preview.avatarLeft();
@@ -323,6 +332,21 @@ public final class PortraitCombatHud {
             placeStatusPanel(AbstractDungeon.overlayMenu.exhaustPanel, ExhaustPanel.class, "hb", EXHAUST_SCALE);
         }
 
+    }
+
+    static void revealControllerRelic(Hitbox hitbox) {
+        if (!topBarActive() || !Settings.isControllerMode) return;
+        ArrayList<AbstractRelic> relics = AbstractDungeon.player.relics;
+        int perPage = relicsPerPage();
+        for (int i = 0; i < relics.size(); i++) {
+            AbstractRelic relic = relics.get(i);
+            if (relic.hb != hitbox) continue;
+            relicPage = i / perPage;
+            selectedRelic = relic;
+            float size = PortraitViewport.referenceWidth() * .092f;
+            CombatTouchTargets.place(hitbox, relicX(i % perPage), itemsY(), size, size);
+            return;
+        }
     }
 
     private static float potionScreenX(AbstractPotion potion) {
