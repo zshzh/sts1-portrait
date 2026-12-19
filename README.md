@@ -4,7 +4,7 @@
 
 | 组件 | 版本 | 获取 |
 | --- | --- | --- |
-| STS1 Portrait | `0.9.0-preview.73` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.73/STS1Portrait-0.9.0-preview.73.jar) · [源码](./mod) |
+| STS1 Portrait | `0.9.0-preview.75` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.75/STS1Portrait-0.9.0-preview.75.jar) · [源码](./mod) |
 | Slay the Amethyst Plus | `1.6.7-plus.5` | [源码补丁与构建步骤](./launcher/README.md) |
 
 ## Android · Amethyst Plus
@@ -18,9 +18,9 @@
 
 1. 安装 [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445) 和 [BaseMod](https://steamcommunity.com/sharedfiles/filedetails/?id=1605833019)。将新版 JAR 放入游戏安装目录的 `mods/`。如果已订阅 [STS1 Portrait 创意工坊版](https://steamcommunity.com/sharedfiles/filedetails/?id=3842363554)，在加载器里只启用一个版本。
 2. 在 Steam 选择 **Play with Mods**，勾选 BaseMod 和 STS1 Portrait。
-3. 游戏默认横屏。在主菜单打开「Mods → STS1 Portrait → Config」，开启「自适应竖屏」并重启。关闭这一开关并重启即可切回横屏。
+3. Windows 未手动设置时，启动时跟随显示器方向。可在「Mods → STS1 Portrait → Config」打开或关闭「自适应竖屏」，重启后优先使用手动选择。
 
-DroidDeck 需要先由其虚拟显示器提供纵向分辨率，再加载本 MOD。DroidDeck 真机兼容性待验证。
+JoyDeck / DroidDeck 需要向游戏提供高度大于宽度的虚拟显示器才能自动识别竖屏。真机兼容性待验证。
 
 ## 当前版本
 

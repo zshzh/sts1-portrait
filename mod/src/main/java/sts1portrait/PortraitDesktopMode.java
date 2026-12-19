@@ -18,6 +18,7 @@ final class PortraitDesktopMode {
     private static final String AUTO_PROPERTY = "sts1portrait.desktop.auto";
     private static final String PORTRAIT_KEY = "portrait";
     private static boolean legacyLandscape;
+    private static boolean portraitDisplay;
     private static boolean savedPortrait;
     private static boolean saveFailed;
 
@@ -44,11 +45,14 @@ final class PortraitDesktopMode {
             Field width = type.getField("width");
             Field height = type.getField("height");
             boolean legacyPortrait = width.getInt(configuration) < height.getInt(configuration);
-            boolean windowsPortrait = windows && ("true".equalsIgnoreCase(override) || readPreference());
-            if (windows && !windowsPortrait && !legacyPortrait) return;
-
             DisplayMode display = (DisplayMode) type.getMethod("getDesktopDisplayMode").invoke(null);
             if (display == null || display.width <= 0 || display.height <= 0) return;
+            portraitDisplay = display.width < display.height;
+            boolean windowsPortrait = windows && ("true".equalsIgnoreCase(override) || readPreference());
+            if (windows) {
+                System.out.println("[STS1 Portrait] Windows display " + display.width + "x" + display.height
+                        + ", adaptive portrait=" + windowsPortrait);
+            }
             WindowSize size = chooseSize(windows, windowsPortrait, legacyPortrait, display.width, display.height);
             if (size == null) {
                 if (linux) System.out.println("[STS1 Portrait] Linux game display "
@@ -91,10 +95,12 @@ final class PortraitDesktopMode {
 
     private static boolean readPreference() {
         try {
-            return config().getBool(PORTRAIT_KEY);
+            // Missing means follow the display on each launch. Only a manual toggle saves a value.
+            SpireConfig preferences = config();
+            return preferences.has(PORTRAIT_KEY) ? preferences.getBool(PORTRAIT_KEY) : portraitDisplay;
         } catch (IOException | IllegalArgumentException failure) {
             System.out.println("[STS1 Portrait] could not read desktop display preference");
-            return false;
+            return portraitDisplay;
         }
     }
 

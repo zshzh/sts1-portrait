@@ -1,8 +1,8 @@
 # STS1 Portrait
 
-Slay the Spire 1 的竖屏布局模组。当前版本为 `0.9.0-preview.74`。
+Slay the Spire 1 的竖屏布局模组。当前版本为 `0.9.0-preview.75`。
 
-在 Steam 使用「With Mods」，启用 ModTheSpire、BaseMod 和本模组。Windows 默认横屏。打开「Mods → STS1 Portrait → Config」，启用「自适应竖屏」并重启即可切换。Amethyst Plus 使用「铺满全屏（竖屏）」启动。
+在 Steam 使用「With Mods」，启用 ModTheSpire、BaseMod 和本模组。Windows 未手动设置时，启动时跟随显示器方向。可在「Mods → STS1 Portrait → Config」打开或关闭「自适应竖屏」，重启后优先使用手动选择。Amethyst Plus 使用「铺满全屏（竖屏）」启动。
 
 - [Steam 创意工坊](https://steamcommunity.com/sharedfiles/filedetails/?id=3842363554)
 - [ModTheSpire](https://steamcommunity.com/sharedfiles/filedetails/?id=1605060445)
