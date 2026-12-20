@@ -4,7 +4,7 @@
 
 | 组件 | 版本 | 获取 |
 | --- | --- | --- |
-| STS1 Portrait | `0.9.0-preview.75` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.75/STS1Portrait-0.9.0-preview.75.jar) · [源码](./mod) |
+| STS1 Portrait | `0.9.0-preview.76` | [下载 JAR](https://github.com/zshzh/sts1-portrait/releases/download/v0.9.0-preview.76/STS1Portrait-0.9.0-preview.76.jar) · [源码](./mod) |
 | Slay the Amethyst Plus | `1.6.7-plus.5` | [源码补丁与构建步骤](./launcher/README.md) |
 
 ## Android · Amethyst Plus

@@ -294,13 +294,18 @@ public final class PortraitMap {
         @SpirePostfixPatch
         public static void postfix(DungeonMapScreen __instance, boolean initial) {
             if (!PortraitViewport.active()) return;
-            MapRoomNode current = AbstractDungeon.currMapNode;
-            float focus = startOffset() - Math.max(0, current == null ? 0 : current.y) * floorSpacing();
             float limit = refreshScrollBounds(__instance);
-            DungeonMapScreen.offsetY = Math.max(limit, focus);
-            ReflectionHacks.setPrivate(__instance, DungeonMapScreen.class, "targetOffsetY", DungeonMapScreen.offsetY);
-            ReflectionHacks.setPrivate(__instance, DungeonMapScreen.class, "scrollWaitTimer", 0f);
             showLegend = false;
+            if (initial) {
+                // Keep the native act intro timer. The previous act may still own currMapNode.
+                DungeonMapScreen.offsetY = limit;
+                ReflectionHacks.setPrivate(__instance, DungeonMapScreen.class, "targetOffsetY", startOffset());
+                return;
+            }
+            MapRoomNode current = AbstractDungeon.currMapNode;
+            int row = !AbstractDungeon.firstRoomChosen || current == null ? 0 : Math.max(0, current.y);
+            DungeonMapScreen.offsetY = Math.max(limit, startOffset() - row * floorSpacing());
+            ReflectionHacks.setPrivate(__instance, DungeonMapScreen.class, "targetOffsetY", DungeonMapScreen.offsetY);
         }
     }
 
