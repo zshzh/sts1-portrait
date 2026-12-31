@@ -18,6 +18,7 @@ import com.megacrit.cardcrawl.helpers.ImageMaster;
 import com.megacrit.cardcrawl.helpers.PowerTip;
 import com.megacrit.cardcrawl.helpers.TipHelper;
 import com.megacrit.cardcrawl.relics.AbstractRelic;
+import com.megacrit.cardcrawl.rewards.RewardItem;
 import com.megacrit.cardcrawl.screens.SingleRelicViewPopup;
 import com.megacrit.cardcrawl.ui.panels.PotionPopUp;
 import com.megacrit.cardcrawl.ui.panels.TopPanel;
@@ -73,7 +74,13 @@ public final class PortraitRelicDetails {
         queue(statTips);
     }
 
-    public static void queueToolbarPotion(float x, float y, ArrayList<PowerTip> tips) {
+    public static boolean queueRewardRelic(AbstractRelic relic) {
+        if (!toolbarTips()) return false;
+        if (!Settings.hidePopupDetails) queue(relic.tips);
+        return true;
+    }
+
+    public static void queuePanelTips(float x, float y, ArrayList<PowerTip> tips) {
         if (toolbarTips()) {
             if (!Settings.hidePopupDetails) queue(tips);
         } else {
@@ -83,16 +90,26 @@ public final class PortraitRelicDetails {
 
     @SpirePatch(clz = TopPanel.class, method = "updateTips")
     @SpirePatch(clz = TopPanel.class, method = "renderPotionTips")
+    @SpirePatch(clz = RewardItem.class, method = "render", paramtypez = {SpriteBatch.class})
+    @SpirePatch(clz = RewardItem.class, method = "update", paramtypez = {})
     public static class ToolbarSources {
         @SpireInstrumentPatch
         public static ExprEditor instrument() {
             return new ExprEditor() {
                 @Override public void edit(MethodCall call) throws CannotCompileException {
+                    // Linked relics queue the full stack (including Mutual Exclusion) directly.
+                    // Unlinked rewards delegate to the relic instead.
+                    if (RewardItem.class.getName().equals(call.where().getDeclaringClass().getName())
+                            && AbstractRelic.class.getName().equals(call.getClassName())
+                            && "renderTip".equals(call.getMethodName())) {
+                        call.replace("{ if (!sts1portrait.PortraitRelicDetails.queueRewardRelic($0)) $proceed($$); }");
+                        return;
+                    }
                     if (!TipHelper.class.getName().equals(call.getClassName())) return;
                     if ("renderGenericTip".equals(call.getMethodName())) {
                         call.replace("{ sts1portrait.PortraitRelicDetails.queueToolbarStat($$); }");
                     } else if ("queuePowerTips".equals(call.getMethodName())) {
-                        call.replace("{ sts1portrait.PortraitRelicDetails.queueToolbarPotion($$); }");
+                        call.replace("{ sts1portrait.PortraitRelicDetails.queuePanelTips($$); }");
                     }
                 }
             };
